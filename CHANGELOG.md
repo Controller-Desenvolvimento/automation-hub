@@ -3,6 +3,14 @@
 Mudanças do Automation Hub por data. Este arquivo é **público**: descreve o que mudou no produto, no banco e na
 configuração, sem dados de infraestrutura. O desenho detalhado de cada funcionalidade está no `CLAUDE.md`.
 
+## 2026-12-02 — Chat do João com horário das mensagens
+
+### Alterado
+- Cada mensagem do chat do João mostra a hora no canto do balão, como num aplicativo de conversa: a da pergunta é a hora em que a
+  pessoa enviou e a da resposta é a hora em que o João terminou de responder (enquanto ele escreve, a hora não aparece). Passando o
+  mouse, aparece a data completa. Quando a conversa muda de dia aparece um separador "Hoje", "Ontem" ou a data. Vale também para as
+  conversas com o assistente de um painel. Sem mudança no banco (o horário já era gravado).
+
 ## 2026-11-24 — Agendamentos: resumo no topo, "Rodar agora" e bolinha vermelha
 
 ### Adicionado
