@@ -1,5 +1,5 @@
 import { Download, Send, Trash2, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/auth-context';
 import { useChatScope } from '../contexts/chat-scope-context';
@@ -7,6 +7,7 @@ import { pickPanelHint, type PanelHintKind } from '../lib/panel-hints';
 import { useHub } from '../contexts/hub-context';
 import { api, API_BASE_URL, downloadPanelFile, downloadWithFeedback, getStoredToken } from '../lib/api';
 import { tokenizeChatLine } from '../lib/chat-markdown';
+import { chatDayLabel, chatFullTime, chatTime, daySeparatorIndexes } from '../lib/chat-time';
 import { MASCOT_ACCENT, MASCOT_SKIN, type MascotSkinId } from '../lib/mascot-skins';
 import { cn } from '../lib/utils';
 import { Button } from './ui/button';
@@ -245,6 +246,8 @@ export function SiteChatWidget() {
   const [sending, setSending] = useState(false);
   // Resposta em andamento NESTA conversa (pode estar em andamento em outra, se a pessoa trocou de tela).
   const sendingHere = sending && sendingScope === scopeKey;
+  // Separador "Hoje"/"Ontem" antes da 1ª mensagem de cada dia (o histórico guarda 24 h, então pode atravessar a meia-noite).
+  const daySeparators = daySeparatorIndexes(messages);
   const [hintText, setHintText] = useState<string | null>(null);
   const [hidden, setHidden] = useState(false);
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
@@ -663,8 +666,16 @@ export function SiteChatWidget() {
                   : 'Oi, eu sou o João! Posso ajudar com dúvidas sobre como usar o Hub — robôs disponíveis, agendamentos, relatórios e mais.'}
               </p>
             ) : (
-              messages.map((m) => (
-                <div key={m.id} className={cn('flex', m.role === 'user' ? 'justify-end' : 'justify-start')}>
+              messages.map((m, index) => (
+                <Fragment key={m.id}>
+                {daySeparators.has(index) ? (
+                  <div className="flex justify-center" role="separator" aria-label={chatDayLabel(m.createdAt)}>
+                    <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-medium text-slate-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
+                      {chatDayLabel(m.createdAt)}
+                    </span>
+                  </div>
+                ) : null}
+                <div className={cn('flex', m.role === 'user' ? 'justify-end' : 'justify-start')}>
                   <div
                     className={cn(
                       'max-w-[85%] rounded-2xl px-3.5 py-2 text-sm',
@@ -691,8 +702,26 @@ export function SiteChatWidget() {
                         <span className="truncate">{m.attachmentName}</span>
                       </button>
                     ) : null}
+                    {/* Hora da mensagem, como num aplicativo de conversa. A resposta do João só ganha a hora quando
+                        termina de chegar (é a hora em que o servidor a gravou); enquanto escreve, não mostra. */}
+                    {m.id !== STREAMING_ID && chatTime(m.createdAt) ? (
+                      <div className="mt-1 flex justify-end">
+                        <time
+                          dateTime={m.createdAt}
+                          title={chatFullTime(m.createdAt)}
+                          className={cn(
+                            'text-[11px] leading-none tabular-nums',
+                            m.role === 'user' ? 'text-white/60 dark:text-slate-950/55' : 'text-slate-400 dark:text-zinc-500',
+                          )}
+                        >
+                          <span className="sr-only">{m.role === 'user' ? 'Enviada às ' : 'Respondida às '}</span>
+                          {chatTime(m.createdAt)}
+                        </time>
+                      </div>
+                    ) : null}
                   </div>
                 </div>
+                </Fragment>
               ))
             )}
             {sendingHere && !messages.some((m) => m.id === STREAMING_ID) ? (
