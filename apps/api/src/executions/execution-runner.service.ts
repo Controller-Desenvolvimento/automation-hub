@@ -26,6 +26,7 @@ import { errorRestartConfig } from '../scheduled-tasks/schedule-checks';
 import { listFilesRecursively, sanitizeFileName, toUserFileName } from '../shared/files';
 import { WINDOWS_HIDE } from '../shared/process-options';
 import { readDeployPendingSync } from '../system/deploy-state';
+import { partialGainOnError, reportedUnits } from './partial-gain';
 import {
   ensureExecutionDirs,
   ensureStorageRoot,
@@ -340,14 +341,7 @@ export class ExecutionRunnerService implements OnModuleInit, OnModuleDestroy {
         return;
       }
 
-      const unitsMetricKey =
-        normalizeMetricKey(execution.robot.unitMetricKey) ?? 'itens_processados';
-      const unitsProcessedRaw =
-        this.runningProcesses.get(execution.id)?.metrics[unitsMetricKey];
-      const unitsProcessed =
-        typeof unitsProcessedRaw === 'number' && Number.isFinite(unitsProcessedRaw)
-          ? Math.max(0, Math.round(unitsProcessedRaw))
-          : null;
+      const unitsProcessed = this.reportedUnitsOf(execution);
 
       await this.zipOutputDirectory(execution.id);
       const outputFiles = await this.registerOutputFiles(execution.id);
@@ -382,7 +376,9 @@ export class ExecutionRunnerService implements OnModuleInit, OnModuleDestroy {
       }
 
       if (current.status !== ExecutionStatus.canceled) {
-        await this.executionsService.markAsError(execution.id, message);
+        // Itens que o robô informou ter feito antes de terminar com erro contam no Tempo ganho (partial-gain.ts).
+        const partial = partialGainOnError(this.reportedUnitsOf(execution), execution.robot.manualSecondsPerUnit);
+        await this.executionsService.markAsError(execution.id, message, partial);
         await this.executionsService.log(execution.id, 'error', message);
         await this.maybeNotify(execution.id, execution.robot.name, 'error');
         this.alertScheduledFailure(execution.id, this.stalledExecutions.has(execution.id) ? 'stalled' : 'error', extras);
@@ -394,6 +390,12 @@ export class ExecutionRunnerService implements OnModuleInit, OnModuleDestroy {
       this.robotAlerts.delete(execution.id);
       void this.processQueue();
     }
+  }
+
+  // Itens informados pelo robô na métrica de unidades dele (`unitMetricKey`, padrão itens_processados), ou null.
+  private reportedUnitsOf(execution: { id: string; robot: { unitMetricKey: string | null } }) {
+    const key = normalizeMetricKey(execution.robot.unitMetricKey) ?? 'itens_processados';
+    return reportedUnits(this.runningProcesses.get(execution.id)?.metrics, key);
   }
 
   // E-mail para a Inovação quando uma execução AGENDADA termina mal (erro, travamento ou interrupção).

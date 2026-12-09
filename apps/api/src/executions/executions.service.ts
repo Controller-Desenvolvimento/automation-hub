@@ -19,6 +19,7 @@ import { parametersForViewer, withoutParameters } from '../shared/execution-para
 import { fixMulterFilename, toUserFileName, uniqueStoredFileName } from '../shared/files';
 import { validateServerPathParameters } from '../shared/server-path';
 import { ensureExecutionDirs, inputDir, storageRoot } from '../shared/storage';
+import type { PartialGain } from './partial-gain';
 
 type UploadFile = {
   originalname?: string;
@@ -901,7 +902,7 @@ export class ExecutionsService {
     });
   }
 
-  async markAsError(id: string, message: string) {
+  async markAsError(id: string, message: string, partialGain?: PartialGain | null) {
     return this.prisma.execution.update({
       where: { id },
       data: {
@@ -909,6 +910,7 @@ export class ExecutionsService {
         errorMessage: message,
         currentStep: 'Falha na execução',
         finishedAt: new Date(),
+        ...(partialGain ?? {}),
       },
     });
   }

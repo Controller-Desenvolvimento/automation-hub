@@ -3,6 +3,15 @@
 Mudanças do Automation Hub por data. Este arquivo é **público**: descreve o que mudou no produto, no banco e na
 configuração, sem dados de infraestrutura. O desenho detalhado de cada funcionalidade está no `CLAUDE.md`.
 
+## 2026-12-09 — Tempo ganho conta o que foi feito numa execução com erro
+
+### Alterado
+- Uma execução que **termina com erro** mas informou quantos itens fez (a métrica de itens do robô, `AH_METRIC`) passa a contar esses
+  itens no relatório **Tempo ganho** e no simulador de ganhos. Exemplo: os robôs do SpedGov e da selagem terminam com erro quando
+  alguma nota falha, e as notas que deram certo passam a contar. Execução com erro **sem** a métrica continua sem ganho (no sucesso, a
+  falta da métrica conta 1 item; no erro, isso contaria trabalho não feito). Vale daqui para frente: execuções com erro antigas não mudam.
+  Sem mudança no banco: `Execution.unitsProcessed` e `manualEstimatedSeconds` passam a ser gravados também no erro.
+
 ## 2026-12-02 — Chat do João com horário das mensagens
 
 ### Alterado

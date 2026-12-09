@@ -29,6 +29,7 @@ import {
   type TimeSavingsConfig,
 } from './time-savings-metrics';
 import { metricsByExecution, summarizeMetricLogs } from './robots-without-gain';
+import { gainedExecutionWhere } from '../executions/partial-gain';
 import { MAX_SIM_SECONDS, peopleOf, simInsights, simulate, simulateMonthly, type SimBase, type SimExecution, type SimInput, type SimRobot, type SimScope } from './time-savings-simulator';
 
 const EXTERNAL_SOURCE_PREFIX = 'ext:';
@@ -286,7 +287,7 @@ export class ReportsService {
     const loadFrom = periodFrom === null ? null : input.light === true ? periodFrom : Math.min(periodFrom, windowStart);
     const success: Prisma.ExecutionWhereInput = {
       robotId: { in: ids },
-      status: ExecutionStatus.success,
+      ...gainedExecutionWhere(), // as mesmas execuções do relatório (o "relatório hoje" vem dele)
       finishedAt: loadFrom === null ? { not: null } : { gte: new Date(loadFrom) },
     };
     const withoutTimeIds = robots.filter((r) => !r.isExternal && r.manualSecondsPerUnit === 0).map((r) => r.id);
@@ -724,7 +725,8 @@ export class ReportsService {
       // filtro de usuários e buildExecutionScope podem todos contribuir sua
       // própria OR) — um spread ingênuo faria a última sobrescrever as
       // anteriores em vez de combinar as condições.
-      const conditions: Prisma.ExecutionWhereInput[] = [{ status: ExecutionStatus.success }];
+      // Sucessos + execuções com erro que gravaram ganho parcial (itens informados pelo robô; partial-gain.ts).
+      const conditions: Prisma.ExecutionWhereInput[] = [gainedExecutionWhere()];
       if (period) conditions.push(period);
       if (query.robotId) conditions.push({ robotId: query.robotId });
       if (query.userIds && query.userIds.length > 0) {
