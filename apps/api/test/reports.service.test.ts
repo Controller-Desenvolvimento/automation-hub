@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ExecutionStatus, UserRole } from '@prisma/client';
+import { UserRole } from '@prisma/client';
+import { gainedExecutionWhere } from '../src/executions/partial-gain';
 import { ReportsService } from '../src/reports/reports.service';
 import { formatAthenasPersonName } from '../src/shared/athenas-identity';
 
@@ -143,7 +144,7 @@ test('traduz o filtro virtual externo para o login recebido pela API', async () 
 
   assert.deepEqual(getExecutionQuery()?.where, {
     AND: [
-      { status: ExecutionStatus.success },
+      gainedExecutionWhere(),
       {
         OR: [
           {
@@ -203,7 +204,7 @@ test('filtro de usuario inclui execucoes externas antigas pelo login Athenas', a
 
   assert.deepEqual(getExecutionQuery()?.where, {
     AND: [
-      { status: ExecutionStatus.success },
+      gainedExecutionWhere(),
       {
         OR: [
           {
@@ -246,7 +247,7 @@ test('filtro de data cobre o dia inteiro (e o periodo anterior) no horario de Sa
 
   assert.deepEqual(getExecutionQuery()?.where, {
     AND: [
-      { status: ExecutionStatus.success },
+      gainedExecutionWhere(),
       {
         OR: [
           {
