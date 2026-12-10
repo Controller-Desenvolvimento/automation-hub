@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -34,6 +34,8 @@ type Arq = { kind: string; name: string; content: Buffer | string };
 // Monta no disco uma execução "original" e um prisma de mentira que a enxerga.
 function cenario(opcoes: { status?: string; inputs: Arq[]; outputs: Arq[]; outputZip?: boolean; inputJson?: object }) {
   const id = 'orig1';
+  // Cada cenário começa com a pasta limpa (os ids orig1/nova1 se repetem entre os testes).
+  rmSync(join(storageRoot, 'executions'), { recursive: true, force: true });
   const root = join(storageRoot, 'executions', id);
   mkdirSync(join(root, 'input'), { recursive: true });
   mkdirSync(join(root, 'output'), { recursive: true });
@@ -187,4 +189,71 @@ test('várias planilhas na saída: vale a de mesmo nome da entrada; se não der,
   await assert.rejects(() => ambigua.svc.retryWithOutputSpreadsheet('orig1', U(DONO)), /mais de uma planilha na saída \(a\.xlsx, b\.xlsx\)/);
   const escolhida = await ambigua.svc.retryWithOutputSpreadsheet('orig1', U(DONO), 'B.XLSX');
   assert.equal(ambigua.leInput(ambigua.inputsDe(escolhida.id as string)[0]), 'B');
+});
+
+// Arquivos (relativos) que estão na pasta de saída de uma execução, antes de o robô rodar.
+function saidaDe(execId: string): Record<string, string> {
+  const raiz = join(storageRoot, 'executions', execId, 'output');
+  const out: Record<string, string> = {};
+  const andar = (dir: string, prefixo: string) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      if (e.isDirectory()) andar(join(dir, e.name), `${prefixo}${e.name}/`);
+      else out[`${prefixo}${e.name}`] = readFileSync(join(dir, e.name)).toString();
+    }
+  };
+  andar(raiz, '');
+  return out;
+}
+
+test('continuar com a planilha final: a saída nova começa com o que a anterior já tinha baixado (zip)', async () => {
+  const c = cenario({
+    inputs: [{ kind: 'input', name: 'Pasta1.xlsx', content: 'ORIGINAL' }],
+    outputs: [
+      { kind: 'output', name: '2326-a.xml', content: 'XML-A' },
+      { kind: 'output', name: 'empresa/2326-b.xml', content: 'XML-B' },
+      { kind: 'output', name: 'Pasta1.xlsx', content: 'PLANILHA-FINAL' },
+      { kind: 'output', name: 'erro_execucao.png', content: 'PRINT' },
+    ],
+    outputZip: true,
+  });
+  const nova = await c.svc.retryWithOutputSpreadsheet('orig1', U(DONO));
+  // A planilha vira a entrada (o robô grava a nova na saída) e o print de erro antigo não vai junto (iria no e-mail).
+  assert.deepEqual(saidaDe(nova.id as string), { '2326-a.xml': 'XML-A', 'empresa/2326-b.xml': 'XML-B' });
+  assert.ok(c.logs.some((l) => l.executionId === nova.id && /2 arquivo\(s\) que a execução orig1 já tinha gerado/.test(l.message)));
+});
+
+test('continuar com a planilha final: arquivos soltos (saída sem zip) também vêm', async () => {
+  const c = cenario({
+    inputs: [{ kind: 'input', name: 'dados.xlsx', content: 'ORIGINAL' }],
+    outputs: [{ kind: 'output', name: 'dados.xlsx', content: 'FINAL' }, { kind: 'output', name: 'nota.pdf', content: 'PDF' }],
+  });
+  const nova = await c.svc.retryWithOutputSpreadsheet('orig1', U(DONO));
+  assert.deepEqual(saidaDe(nova.id as string), { 'nota.pdf': 'PDF' });
+});
+
+test('rodar novamente com as mesmas entradas começa do zero: a saída nova fica vazia', async () => {
+  const c = cenario({
+    inputs: [{ kind: 'input', name: 'dados.xlsx', content: 'ORIGINAL' }],
+    outputs: [{ kind: 'output', name: 'dados.xlsx', content: 'FINAL' }, { kind: 'output', name: 'nota.pdf', content: 'PDF' }],
+  });
+  const nova = await c.svc.retry('orig1', U(DONO));
+  assert.deepEqual(saidaDe(nova.id as string), {});
+});
+
+test('entrada de zip com ".." não grava fora da pasta da execução nova', async () => {
+  const { carryOverOutputFiles } = await import('../src/executions/carry-over-output');
+  const base = join(storageRoot, 'executions', 'zipslip');
+  mkdirSync(join(base, 'output'), { recursive: true });
+  const zip = new AdmZip();
+  zip.addFile('ok.xml', Buffer.from('OK'));
+  zip.addFile('x.xml', Buffer.from('MAU'));
+  zip.getEntries()[1].entryName = '../../fora.xml';
+  zip.writeZip(join(base, 'output', 'output.zip'));
+  const destino = join(storageRoot, 'executions', 'zipslip-novo', 'output');
+  mkdirSync(destino, { recursive: true });
+  const copiados = await carryOverOutputFiles(
+    [{ kind: 'output', filename: 'output.zip', downloadName: 'output.zip', storagePath: 'executions/zipslip/output/output.zip' }],
+    destino, 'planilha.xlsx');
+  assert.deepEqual(copiados, ['ok.xml']);
+  assert.equal(existsSync(join(storageRoot, 'executions', 'fora.xml')), false);
 });

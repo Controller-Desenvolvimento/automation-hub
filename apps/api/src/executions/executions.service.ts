@@ -18,7 +18,8 @@ import { buildExecutionScope, canAccessExecution, canAccessRobot, isAdmin } from
 import { parametersForViewer, withoutParameters } from '../shared/execution-parameters';
 import { fixMulterFilename, toUserFileName, uniqueStoredFileName } from '../shared/files';
 import { validateServerPathParameters } from '../shared/server-path';
-import { ensureExecutionDirs, inputDir, storageRoot } from '../shared/storage';
+import { ensureExecutionDirs, inputDir, outputDir, storageRoot } from '../shared/storage';
+import { carryOverOutputFiles } from './carry-over-output';
 import type { PartialGain } from './partial-gain';
 
 type UploadFile = {
@@ -278,6 +279,27 @@ export class ExecutionsService {
 
     if (copiedFiles.length > 0) {
       await this.prisma.executionFile.createMany({ data: copiedFiles });
+    }
+
+    // Continuação: a saída da nova execução começa com o que a anterior já tinha gerado (o zip final traz tudo).
+    // Uma falha aqui (disco cheio...) não impede a continuação: a execução já existe e só perde a cópia.
+    if (replacement) {
+      try {
+        const carried = await carryOverOutputFiles(original.files, outputDir(execution.id), replacement.output.name);
+        if (carried.length > 0) {
+          await this.log(
+            execution.id,
+            'info',
+            `${carried.length} arquivo(s) que a execução ${original.id} já tinha gerado foram copiados para a saída desta (o resultado final traz tudo junto).`,
+          );
+        }
+      } catch (error) {
+        await this.log(
+          execution.id,
+          'warn',
+          `Não consegui copiar os arquivos que a execução ${original.id} já tinha gerado (${String(error)}); eles continuam na saída dela.`,
+        );
+      }
     }
 
     await this.log(

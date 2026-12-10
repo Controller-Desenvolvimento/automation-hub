@@ -180,7 +180,7 @@ export function ExecutionPage() {
                 <Button
                   variant="outline"
                   disabled={retrying !== null}
-                  title="Usa a planilha que esta execução deixou na saída (com o que já foi feito marcado) no lugar da enviada, para continuar de onde parou."
+                  title="Usa a planilha que esta execução deixou na saída (com o que já foi feito marcado) no lugar da enviada, para continuar de onde parou. Os arquivos que esta execução já gerou vão junto, e o resultado final traz tudo."
                   onClick={() => void handleRetry('output')}
                 >
                   <FileSpreadsheet className={`mr-2 h-4 w-4 ${retrying === 'output' ? 'animate-pulse' : ''}`} />

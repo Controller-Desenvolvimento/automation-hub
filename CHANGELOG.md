@@ -3,6 +3,14 @@
 Mudanças do Automation Hub por data. Este arquivo é **público**: descreve o que mudou no produto, no banco e na
 configuração, sem dados de infraestrutura. O desenho detalhado de cada funcionalidade está no `CLAUDE.md`.
 
+## 2026-12-10 — Continuar com a planilha final traz todos os arquivos
+
+### Alterado
+- **Rodar novamente com a planilha final como entrada** passa a levar também os arquivos que a execução anterior já tinha gerado
+  (XMLs, PDFs...) para a saída da execução nova, então o resultado final traz tudo num zip só, em vez de só o que a continuação
+  baixou. Ficam de fora a planilha (o robô entrega a versão atualizada) e os prints de erro antigos. "Com as mesmas entradas"
+  continua começando do zero. Sem mudança no banco.
+
 ## 2026-12-09 — Tempo ganho conta o que foi feito numa execução com erro
 
 ### Alterado
