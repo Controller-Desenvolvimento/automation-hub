@@ -768,10 +768,10 @@ function normalizeMonthDay(value?: number | null) {
     value === undefined ||
     value === null ||
     !Number.isFinite(value) ||
-    value < 1 ||
+    value < 0 ||
     value > 31
   ) {
-    throw new BadRequestException('Selecione um dia do mês entre 1 e 31.');
+    throw new BadRequestException('Selecione um dia do mês entre 1 e 31 ou o último dia útil.');
   }
 
   return Math.floor(value);

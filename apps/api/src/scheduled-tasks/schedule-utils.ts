@@ -21,6 +21,22 @@ export function parseTimeOfDay(value?: string | null) {
   return { hour, minute };
 }
 
+/**
+ * Valor guardado em `ScheduledTask.dayOfMonth` para "último dia útil do mês" (0 nunca foi um dia válido).
+ * Dia útil = segunda a sexta; feriados não entram na conta (o último dia do mês raramente é feriado).
+ */
+export const LAST_BUSINESS_DAY = 0;
+
+/** Dia do mês (1–31) do último dia útil (seg–sex) de `month` (0–11). */
+export function lastBusinessDayOfMonth(year: number, month: number) {
+  let day = new Date(year, month + 1, 0).getDate();
+  while (true) {
+    const weekday = new Date(year, month, day).getDay();
+    if (weekday !== 0 && weekday !== 6) return day;
+    day -= 1;
+  }
+}
+
 export function computeNextRunAt(input: {
   frequency: ScheduleFrequency;
   timeOfDay: string;
@@ -94,7 +110,7 @@ export function computeNextRunAt(input: {
     input.dayOfMonth === undefined ||
     input.dayOfMonth === null ||
     !Number.isInteger(input.dayOfMonth) ||
-    input.dayOfMonth < 1 ||
+    input.dayOfMonth < LAST_BUSINESS_DAY ||
     input.dayOfMonth > 31
   ) {
     throw new BadRequestException('Dia do mes invalido.');
@@ -104,8 +120,10 @@ export function computeNextRunAt(input: {
   let month = base.getMonth();
 
   while (true) {
-    const maxDay = new Date(year, month + 1, 0).getDate();
-    const day = Math.min(input.dayOfMonth, maxDay);
+    const day =
+      input.dayOfMonth === LAST_BUSINESS_DAY
+        ? lastBusinessDayOfMonth(year, month)
+        : Math.min(input.dayOfMonth, new Date(year, month + 1, 0).getDate());
     const candidate = new Date(
       year,
       month,

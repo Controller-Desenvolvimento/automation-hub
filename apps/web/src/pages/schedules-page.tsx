@@ -193,7 +193,7 @@ export function SchedulesPage() {
       if (draft.frequency === 'weekly' && draft.dayOfWeek === '') { notify('Selecione o dia da semana.'); return; }
       if (draft.frequency === 'monthly') {
         const day = Number(draft.dayOfMonth);
-        if (!Number.isInteger(day) || day < 1 || day > 31) { notify('Informe um dia do mês entre 1 e 31.'); return; }
+        if (!Number.isInteger(day) || day < 0 || day > 31) { notify('Informe um dia do mês entre 1 e 31 ou marque o último dia útil.'); return; }
       }
       if (user?.role === 'admin') {
         const t = [draft.verifyT0, draft.verifyT1, draft.verifyT2].map((v) => v.trim());
@@ -581,15 +581,31 @@ export function SchedulesPage() {
                   </Field>
                 ) : null}
                 {draft.frequency === 'monthly' ? (
-                  <Field label="Dia do mês">
-                    <Input
-                      type="number"
-                      min="1"
-                      max="31"
-                      value={draft.dayOfMonth}
-                      onChange={(e) => setDraft({ ...draft, dayOfMonth: e.target.value })}
-                    />
-                  </Field>
+                  // dayOfMonth "0" = último dia útil (segunda a sexta) do mês; ver LAST_BUSINESS_DAY na API.
+                  // O checkbox fica FORA do <Field> (que é um <label>: o clique iria para o outro controle).
+                  <div className="grid gap-2">
+                    {draft.dayOfMonth !== '0' ? (
+                      <Field label="Dia do mês">
+                        <Input
+                          type="number"
+                          min="1"
+                          max="31"
+                          value={draft.dayOfMonth}
+                          onChange={(e) => setDraft({ ...draft, dayOfMonth: e.target.value })}
+                        />
+                      </Field>
+                    ) : (
+                      <span className="text-sm font-medium">Dia do mês</span>
+                    )}
+                    <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-zinc-300">
+                      <input
+                        type="checkbox"
+                        checked={draft.dayOfMonth === '0'}
+                        onChange={(e) => setDraft({ ...draft, dayOfMonth: e.target.checked ? '0' : '1' })}
+                      />
+                      Último dia útil do mês (seg. a sex.; feriados não contam)
+                    </label>
+                  </div>
                 ) : null}
                 <Field className="md:col-span-2" label="Observações">
                   <Textarea value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
