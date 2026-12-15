@@ -3,6 +3,13 @@
 Mudanças do Automation Hub por data. Este arquivo é **público**: descreve o que mudou no produto, no banco e na
 configuração, sem dados de infraestrutura. O desenho detalhado de cada funcionalidade está no `CLAUDE.md`.
 
+## 2026-12-14 — Agendamento mensal no último dia útil
+
+### Adicionado
+- Em **Agendamentos**, a frequência "Mensal" ganhou a opção **Último dia útil do mês** (segunda a sexta; feriados não entram na
+  conta). Sai sexta quando o mês termina no fim de semana. Guardado como `ScheduledTask.dayOfMonth = 0`, sem mudança no esquema
+  do banco; os agendamentos de dia fixo não mudam. Teste: `test/schedule-last-business-day.test.ts`.
+
 ## 2026-12-10 — Continuar com a planilha final traz todos os arquivos
 
 ### Alterado
